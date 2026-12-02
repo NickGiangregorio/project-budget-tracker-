@@ -1,8 +1,8 @@
-# Your project's name
+# Project Budget Tracker
 
 ## The Plan
 
-Write your plan here and commit it before any code.
+A project manager at BabsonAI Labs will use this to check whether a project is on budget; outside this course, I'll have a friend who manages a small team's budget at their own job try it. They pick a project from a dropdown and see its budget, what's been spent so far by category, and how much is left, plus a short written summary of whether it's on track. One table holds real data: `gpu_price`, the hourly GPU rental rates (GPU type, VRAM, price per GPU-hour) from Lambda Cloud's public pricing page (https://lambda.com/instances), which I opened and copied on December 2, 2026. The answer comes from at least two tables: `project` (budget) and `expense` (actual spending), joined on `project_id`, so I can compare budget to spend per project; `expense` rows in the "GPU cloud" category are also compared against `gpu_price` to show how many GPU-hours that spending equals at today's market rates. After the query totals the budget, spend and GPU-hours, the AI reads just those numbers and writes a short plain-English paragraph saying whether the project is on or off track and what's driving it.
 
 ## How to use it
 
