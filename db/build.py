@@ -60,11 +60,12 @@ def _(mo):
     mo.md(r"""
     ## 1. The Tables
 
-    Six `CREATE TABLE` statements, one per entity in the ERD, with every primary key and foreign key declared, and `NOT NULL` / `CHECK` where the scenario's rules call for them.
+    Seven `CREATE TABLE` statements, one per entity in the ERD, with every primary key and foreign key declared, and `NOT NULL` / `CHECK` where the scenario's rules call for them.
 
     - `person.manager_id` references `person` itself, so a manager is just another row of the same table.
     - `position_history` and `assignment` have no single-column id; their primary key is the two columns together, since one pairing (person + date, or person + project) names exactly one row.
     - The rule "a task is assigned only to somebody who works on its project" is **not** a `CHECK` here, because a `CHECK` can only look at one table's own columns, not compare `task` against `assignment`. Section 2 below says which two rows break this rule on purpose, and Part B question 7 finds them with a query instead.
+    - `gpu_price` is the one table with real data: `make_gpu_prices.py` downloads it from Lambda Cloud's public pricing page, so `gpu_type` (e.g. "NVIDIA A100 SXM") is its primary key instead of a made-up id.
     - `person_workload` is a `CREATE VIEW` alongside the tables (Section 7 below), so anybody can ask for the current, live workload by name instead of re-writing the join.
     """)
     return
@@ -157,6 +158,13 @@ def _(database, duckdb, mo):
             )
         """)
         _con.execute("""
+            CREATE TABLE gpu_price (
+                gpu_type           VARCHAR PRIMARY KEY,
+                vram_gb            INTEGER NOT NULL CHECK (vram_gb > 0),
+                price_per_gpu_hour DECIMAL(6, 2) NOT NULL CHECK (price_per_gpu_hour > 0)
+            )
+        """)
+        _con.execute("""
             CREATE VIEW person_workload AS
             SELECT
                 p.person_id,
@@ -184,6 +192,7 @@ def _(database, duckdb, mo):
         _con.execute(f"INSERT INTO assignment BY NAME SELECT * FROM read_csv('{_csv('assignment.csv')}')")
         _con.execute(f"INSERT INTO task BY NAME SELECT * FROM read_csv('{_csv('task.csv')}')")
         _con.execute(f"INSERT INTO expense BY NAME SELECT * FROM read_csv('{_csv('expense.csv')}')")
+        _con.execute(f"INSERT INTO gpu_price BY NAME SELECT * FROM read_csv('{_csv('gpu_price.csv')}')")
 
     database.name
     return
@@ -267,7 +276,8 @@ def _(ask):
             (SELECT count(*) FROM position_history) AS position_history,
             (SELECT count(*) FROM assignment) AS assignments,
             (SELECT count(*) FROM task) AS tasks,
-            (SELECT count(*) FROM expense) AS expenses
+            (SELECT count(*) FROM expense) AS expenses,
+            (SELECT count(*) FROM gpu_price) AS gpu_prices
     """)
     return
 
