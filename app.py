@@ -444,5 +444,73 @@ def _(
     return (ai_summary,)
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 6. Going further: comparing every project at once
+
+    Everything above is about one project at a time, picked from the dropdown. This section runs
+    the same `project`/`expense` join, but grouped by every project instead of filtered down to
+    one, so you can see at a glance which projects are closest to running out of budget without
+    clicking through them one by one.
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    all_projects_budget_vs_spend = ask(
+        """
+        SELECT
+            p.project_id,
+            p.name,
+            coalesce(p.client_name, 'internal') AS client_name,
+            p.status,
+            CAST(p.budget AS DOUBLE) AS budget,
+            CAST(coalesce(sum(e.amount), 0) AS DOUBLE) AS total_spent
+        FROM project p
+        LEFT JOIN expense e ON e.project_id = p.project_id
+        GROUP BY p.project_id, p.name, p.client_name, p.status, p.budget
+        ORDER BY p.name
+        """
+    )
+    return (all_projects_budget_vs_spend,)
+
+
+@app.cell
+def _(all_projects_budget_vs_spend, pl):
+    # with_columns() adds two new columns to every row without changing how many rows there are:
+    # percent_spent (how much of the budget is gone) and remaining (what's left), computed from
+    # the budget and total_spent columns the join above already produced. sort() then puts the
+    # project closest to running out of budget at the top.
+    all_projects_compared = all_projects_budget_vs_spend.with_columns(
+        (pl.col("total_spent") / pl.col("budget") * 100).alias("percent_spent"),
+        (pl.col("budget") - pl.col("total_spent")).alias("remaining"),
+    ).sort("percent_spent", descending=True)
+    return (all_projects_compared,)
+
+
+@app.cell
+def _(all_projects_compared, mo):
+    all_projects_table = mo.ui.table(
+        all_projects_compared,
+        label="All projects, highest % of budget spent first",
+    )
+    all_projects_table
+    return
+
+
+@app.cell
+def _(alt, all_projects_compared, mo):
+    all_projects_chart = mo.ui.altair_chart(
+        all_projects_compared.plot.bar(
+            x=alt.X("percent_spent", title="% of budget spent"),
+            y=alt.Y("name", sort="-x", title="Project"),
+        ).properties(title="Percent of budget spent, every project")
+    )
+    all_projects_chart
+    return
+
+
 if __name__ == "__main__":
     app.run()

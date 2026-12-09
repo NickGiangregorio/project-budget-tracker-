@@ -6,7 +6,101 @@ A project manager at BabsonAI Labs will use this to check whether a project is o
 
 ## How to use it
 
+**Live link:** https://project-budget-tracker.onrender.com/ (it's on Render's free plan, so if nobody
+has opened it in a while the first visit takes a few seconds to wake up).
+
+Walkthrough video: _link added when I submit._
+
+This is for a project manager who needs a quick, plain-English read on whether a project is on
+budget: pick a project from the dropdown and see its budget, what's been spent by category, how
+much is left, and a short AI-written paragraph on whether it's on track.
+
+If the Render link is ever down, run it locally instead:
+
 1. Open this folder in a terminal.
 2. `uv sync`
 3. Copy `.env.example` to `.env` and add your own `OPENROUTER_API_KEY` (needed for the AI summary in `app.py`; the dropdown, budget and spend tables all work without it).
 4. `uv run marimo run app.py`
+
+## The person who tried it
+
+My siblings tried it. They went through several different projects in the dropdown, one at a time,
+to see whether each one was on track with its budget or not — basically using it the way the
+project manager it's built for would.
+
+## How I know these numbers are right
+
+The "Spent so far" number for a project comes from a SQL `sum()` inside the join (see the next
+section). To check that `sum()` isn't quietly wrong, [a separate cell in `app.py`](app.py#L238)
+pulls back every raw `expense.amount` row for that same project and adds them up itself with a
+plain Python `for` loop. [The cell right after it](app.py#L251)
+compares the loop's total to the SQL total and shows a ✅ if they match or a ❌ if they don't. This
+check runs automatically every time you pick a project — it isn't something you have to run
+separately.
+
+## Your SQL join and your AI step
+
+**The SQL join** — [`app.py`, lines 163–182](app.py#L163):
+
+```sql
+SELECT
+    p.name,
+    coalesce(p.client_name, 'internal') AS client_name,
+    p.category,
+    p.status,
+    CAST(p.budget AS DOUBLE) AS budget,
+    CAST(coalesce(sum(e.amount), 0) AS DOUBLE) AS total_spent
+FROM project p
+LEFT JOIN expense e ON e.project_id = p.project_id
+WHERE p.project_id = ?
+GROUP BY p.name, p.client_name, p.category, p.status, p.budget
+```
+
+`project` and `expense` only share one column, `project_id`, so that's what I join them on. I used
+a `LEFT JOIN` instead of a plain `JOIN` on purpose: some projects are still "planned" and have zero
+expense rows yet, and a plain `JOIN` would silently drop them from the result instead of showing
+them with $0 spent. `GROUP BY` then collapses every expense row for that project back down into
+one summary row, and `sum(e.amount)` is what actually adds up all the dollars. The `?` is the
+project the person picked in the dropdown — it's passed in as a parameter, never pasted into the
+SQL text.
+
+**The AI step** — [`app.py`, starting at line 369](app.py#L369):
+
+Once the budget, spend, remaining, category totals and GPU-hours are already computed from the SQL
+above, this step builds a plain-text prompt containing only those numbers (never the raw database
+rows) and sends it to an AI model through OpenRouter, asking for a short paragraph on whether the
+project is on track and why. The product needs this step because a table of numbers doesn't say
+on its own whether $244,515.68 of $258,186.25 spent is fine or alarming — the AI turns that into a
+plain sentence a non-technical project manager can read in a few seconds instead of doing the
+percentage math themselves. It only runs when the person clicks the "Write the AI summary" button,
+not automatically, so it doesn't send a request every time the dropdown changes.
+
+## The verification question
+
+> Pick one piece of AI output you did not accept as-is. What did it give you, what did you change,
+> and how did you know?
+
+The first several models I tried for the AI step (OpenAI, Anthropic, Google, and a few generic
+DeepSeek model names) weren't AI *output* I rejected for being wrong — they didn't give me any
+output at all. OpenRouter kept returning an error saying the model or provider was "blocked by
+guardrail," because this course's shared OpenRouter key only allows one specific model. Once I
+switched to the right one (`deepseek/deepseek-v4.1-flash-1017`, which the Canvas page named), I
+got a different bad output: the AI call would "succeed" but come back with an empty summary,
+because that model spends part of its token budget "thinking" before it writes an answer, and it
+was running out of tokens before it got to the actual paragraph. I knew because the raw API
+response showed `"content": null` and `"finish_reason": "length"` — not a real answer, just a cut
+off. I changed the request to ask for less internal "thinking" (`"reasoning": {"effort": "low"}`)
+and raised `max_tokens` to 900, after which the response consistently had a real paragraph in
+`content` with `"finish_reason": "stop"`. That fix is in the commit that added `app.py` (see the
+`requests.post(...)` call [around line 419](app.py#L419)), and I also left a plain-English
+fallback message in the code in case it ever comes back empty again.
+
+## Going further
+
+I added a sixth section to the notebook — ["6. Going further: comparing every project at once"](app.py#L447)
+— that runs the same `project`/`expense` join as above, but grouped by every project instead of
+filtered down to the one picked in the dropdown. It shows a sortable table and a bar chart of every
+project's percent of budget spent, so instead of clicking through projects one at a time to find
+the risky ones, you can see all of them ranked at once (the chart I tested locally showed one
+project at roughly 480% of its budget spent, which immediately stands out next to ones still near
+0%).
