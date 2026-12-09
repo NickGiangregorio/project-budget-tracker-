@@ -8,4 +8,5 @@ A project manager at BabsonAI Labs will use this to check whether a project is o
 
 1. Open this folder in a terminal.
 2. `uv sync`
-3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
+3. Copy `.env.example` to `.env` and add your own `OPENROUTER_API_KEY` (needed for the AI summary in `app.py`; the dropdown, budget and spend tables all work without it).
+4. `uv run marimo run app.py`
