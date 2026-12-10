@@ -1,0 +1,145 @@
+/* An old-fashioned "ledger book" theme for the Project Budget Tracker.
+   This file only changes how the page looks (fonts, colors, borders) -
+   it never touches any data or query.
+
+   marimo only guarantees these four variables stay stable across
+   versions (see https://docs.marimo.io/guides/configuration/theming/),
+   so this theme is built mostly from them plus plain HTML elements. */
+
+/* Playfair Display: an old-style serif used for headings.
+   EB Garamond: a classic serif used for body text (like an old book).
+   Special Elite: a typewriter-style font used for numbers/code. */
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Special+Elite&display=swap");
+
+:root {
+  --marimo-heading-font: "Playfair Display", Georgia, serif;
+  --marimo-text-font: "EB Garamond", Georgia, serif;
+  --marimo-monospace-font: "Special Elite", "Courier New", monospace;
+
+  /* Ledger-book color palette, reused below instead of retyping colors. */
+  --vintage-parchment: #f1e6c8;
+  --vintage-parchment-edge: #e3d2a3;
+  --vintage-ink: #3b2a18;
+  --vintage-maroon: #6b1f1f;
+  --vintage-gold: #9c7a28;
+  --vintage-border: #8a6a3d;
+
+  /* marimo's page is actually painted by an inner panel that reads its own
+     color variables (--background, --foreground), not just body's CSS.
+     These aren't on marimo's official "stable" variable list, so if a
+     future marimo version renames them, the page would fall back to
+     plain white instead of parchment - everything else in this file
+     would still work. */
+  --background: var(--vintage-parchment);
+  --foreground: var(--vintage-ink);
+  --card: var(--vintage-parchment);
+  --card-foreground: var(--vintage-ink);
+  --popover: var(--vintage-parchment);
+  --border: var(--vintage-border);
+}
+
+/* The page background: a warm parchment color instead of plain white,
+   with a very faint repeating stripe to suggest old paper grain. */
+html,
+body,
+.bg-background {
+  background-color: var(--vintage-parchment) !important;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(139, 106, 61, 0.05) 0px,
+    rgba(139, 106, 61, 0.05) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  color: var(--vintage-ink) !important;
+}
+
+/* Headings use the old-style serif font and a deep maroon "book cover" color. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--marimo-heading-font) !important;
+  color: var(--vintage-maroon) !important;
+  letter-spacing: 0.02em;
+}
+
+/* A double underline under top-level headings, like a chapter title in an old book. */
+h1 {
+  border-bottom: 3px double var(--vintage-gold);
+  padding-bottom: 0.2em;
+}
+
+/* Markdown body text (mo.md paragraphs) gets the Garamond body font. */
+.paragraph,
+p {
+  font-family: var(--marimo-text-font) !important;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--vintage-maroon) !important;
+  text-decoration: underline;
+  text-decoration-style: double;
+}
+
+/* Tables (markdown tables and mo.ui.table) get ledger-style double borders
+   and a faint alternating row shade, like rows in an old accounting book. */
+table {
+  font-family: var(--marimo-text-font) !important;
+  border: 3px double var(--vintage-border) !important;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border: 1px solid var(--vintage-border) !important;
+  padding: 0.4em 0.7em !important;
+}
+
+th {
+  background-color: var(--vintage-parchment-edge) !important;
+  color: var(--vintage-maroon) !important;
+  font-family: var(--marimo-heading-font) !important;
+}
+
+tr:nth-child(even) td {
+  background-color: rgba(139, 106, 61, 0.08);
+}
+
+/* Buttons (like the "Write the AI summary" button) look like an old
+   wax-stamped ledger button: brown with a gold border and small caps. */
+button {
+  font-family: var(--marimo-heading-font) !important;
+  background-color: var(--vintage-maroon) !important;
+  color: var(--vintage-parchment) !important;
+  border: 1px solid var(--vintage-gold) !important;
+  border-radius: 2px !important;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+
+/* The project dropdown's text box, so it matches the rest of the page. */
+input,
+select {
+  font-family: var(--marimo-text-font) !important;
+  background-color: var(--vintage-parchment-edge) !important;
+  color: var(--vintage-ink) !important;
+  border: 1px solid var(--vintage-border) !important;
+}
+
+/* A plain horizontal rule becomes an ornamental gold divider. */
+hr {
+  border: none;
+  border-top: 2px solid var(--vintage-gold);
+}
+
+code,
+pre {
+  font-family: var(--marimo-monospace-font) !important;
+  background-color: var(--vintage-parchment-edge) !important;
+  color: var(--vintage-ink) !important;
+}
