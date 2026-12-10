@@ -7,13 +7,7 @@ A project manager at BabsonAI Labs will use this to check whether a project is o
 ## How to use it
 
 **Live link:** https://project-budget-tracker.onrender.com/ (it's on Render's free plan, so if nobody
-has opened it in a while the first visit takes a few seconds to wake up). That wake-up now also
-re-downloads today's GPU prices from Lambda Cloud and rebuilds `database.duckdb` before the app
-starts serving (see `start.sh`), so the GPU-hours numbers are current as of whenever the app was
-last opened, not stuck at the December 7, 2026 snapshot in the first paragraph above. If that
-download ever fails (e.g. Lambda's site is down), `start.sh` prints a warning in Render's logs and
-keeps using the last GPU prices already saved in `db/data/gpu_price.csv` instead of making numbers
-up or stopping the app.
+has opened it in a while the first visit takes a few seconds to wake up).
 
 Walkthrough video: _link added when I submit._
 
