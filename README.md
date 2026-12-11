@@ -9,6 +9,8 @@ A project manager at BabsonAI Labs will use this to check whether a project is o
 **Live link:** https://project-budget-tracker.onrender.com/ (it's on Render's free plan, so if nobody
 has opened it in a while the first visit takes a few seconds to wake up).
 
+**Repository:** https://github.com/NickGiangregorio/project-budget-tracker-
+
 Walkthrough video: _link added when I submit._
 
 This is for a project manager who needs a quick, plain-English read on whether a project is on
@@ -24,9 +26,13 @@ If the Render link is ever down, run it locally instead:
 
 ## The person who tried it
 
-My siblings tried it. They went through several different projects in the dropdown, one at a time,
-to see whether each one was on track with its budget or not — basically using it the way the
-project manager it's built for would.
+My siblings tried it. They went through every project in the dropdown, one at a time, and clicked
+"Write the AI summary" for each one, specifically to check whether the AI's paragraph matched what
+the budget, spend and category numbers on screen actually showed — for example, whether a project
+the AI called "on track" really did have most of its budget left, and whether one it called
+"off track" really was close to running out. Everything they checked lined up, which is itself a
+form of verification: it told me the AI step isn't just writing a plausible-sounding paragraph, it's
+reading the numbers it was handed correctly.
 
 ## How I know these numbers are right
 
