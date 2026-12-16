@@ -45,8 +45,7 @@ def _():
     # its True/False result to "_" (instead of leaving it bare) keeps marimo
     # from displaying that value as this cell's output.
     _ = load_dotenv()
-
-    return load_dotenv, os, requests
+    return os, requests
 
 
 @app.cell(hide_code=True)
@@ -205,20 +204,33 @@ def _(budget_vs_spend):
         percent_spent = total_spent / budget * 100
     else:
         percent_spent = 0
-    return budget, percent_spent, project_name, project_status, remaining, total_spent
+    return (
+        budget,
+        percent_spent,
+        project_name,
+        project_status,
+        remaining,
+        total_spent,
+    )
 
 
 @app.cell
-def _(budget, mo, percent_spent, project_name, project_status, remaining, total_spent):
-    mo.md(
-        f"""
-        ### {project_name} ({project_status})
+def _(
+    budget,
+    mo,
+    percent_spent,
+    project_name,
+    project_status,
+    remaining,
+    total_spent,
+):
+    mo.md(f"""
+    ### {project_name} ({project_status})
 
-        | Budget | Spent so far | Remaining |
-        | --- | --- | --- |
-        | ${budget:,.2f} | ${total_spent:,.2f} ({percent_spent:.1f}% of budget) | ${remaining:,.2f} |
-        """
-    )
+    | Budget | Spent so far | Remaining |
+    | --- | --- | --- |
+    | ${budget:,.2f} | ${total_spent:,.2f} ({percent_spent:.1f}% of budget) | ${remaining:,.2f} |
+    """)
     return
 
 
@@ -339,10 +351,10 @@ def _(avg_gpu_price, gpu_cloud_spent):
 
 @app.cell
 def _(avg_gpu_price, gpu_cloud_spent, gpu_hours_equivalent, mo):
-    mo.md(
-        f"${gpu_cloud_spent:,.2f} spent on GPU cloud is about **{gpu_hours_equivalent:,.1f} "
-        f"GPU-hours** at today's average market rate of ${avg_gpu_price:,.2f} per GPU-hour."
-    )
+    mo.md(f"""
+    ${gpu_cloud_spent:,.2f} spent on GPU cloud is about **{gpu_hours_equivalent:,.1f} "
+        f"GPU-hours** at today's average market rate of ${avg_gpu_price:,.2f} per GPU-hour.
+    """)
     return
 
 
@@ -369,10 +381,10 @@ def _(mo):
 @app.cell
 def _(
     ai_button,
+    avg_gpu_price,
     budget,
     gpu_cloud_spent,
     gpu_hours_equivalent,
-    avg_gpu_price,
     mo,
     os,
     percent_spent,
@@ -441,7 +453,7 @@ def _(
             ai_summary = f"The AI request failed (status {_response.status_code}). Check the API key and try again."
 
     mo.md(ai_summary)
-    return (ai_summary,)
+    return
 
 
 @app.cell(hide_code=True)
@@ -501,7 +513,7 @@ def _(all_projects_compared, mo):
 
 
 @app.cell
-def _(alt, all_projects_compared, mo):
+def _(all_projects_compared, alt, mo):
     all_projects_chart = mo.ui.altair_chart(
         all_projects_compared.plot.bar(
             x=alt.X("percent_spent", title="% of budget spent"),
@@ -509,6 +521,110 @@ def _(alt, all_projects_compared, mo):
         ).properties(title="Percent of budget spent, every project")
     )
     all_projects_chart
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 7. Recommendations: what to do with the rest of the budget
+
+    This reuses the exact same numbers already computed in sections 2 and 3 above (budget, spent,
+    remaining, percent spent, spend by category) — nothing new is queried here. It sends those
+    numbers to the AI and asks for concrete advice: if there's budget left, which category could
+    reasonably take on more spending; if the project is at or over budget, which category to cut
+    back on first. Like the AI summary in section 5, this only runs when you click the button, and
+    the AI only ever sees the totals already on screen, never the raw database rows.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    recommend_button = mo.ui.run_button(label="Get spending recommendations")
+    recommend_button
+    return (recommend_button,)
+
+
+@app.cell
+def _(
+    budget,
+    mo,
+    os,
+    percent_spent,
+    project_name,
+    project_status,
+    recommend_button,
+    remaining,
+    requests,
+    spend_by_category,
+    total_spent,
+):
+    mo.stop(
+        not recommend_button.value,
+        mo.md("Click the button above for a recommendation on what to spend or cut back on."),
+    )
+
+    _api_key = os.getenv("OPENROUTER_API_KEY")
+
+    if not _api_key:
+        recommendation_summary = (
+            "No `OPENROUTER_API_KEY` found. Copy `.env.example` to `.env`, add your key there, "
+            "and restart the notebook."
+        )
+    else:
+        _category_lines = []
+        for _row in spend_by_category.iter_rows(named=True):
+            _category_lines.append(_row["category"] + ": $" + format(_row["spent"], ",.2f"))
+        _category_text = "\n".join(_category_lines)
+
+        _prompt = (
+            "You are helping a project manager decide what to do with a project's remaining "
+            "budget. Using ONLY the numbers below, write a short paragraph (3-5 sentences) in "
+            "plain English. If there is budget remaining, suggest which category could "
+            "reasonably take on more spending and roughly how much. If the project is at or over "
+            "its budget, instead say which category to cut back on first and why, based on which "
+            "category is the largest share of spending. Do not invent any numbers that aren't "
+            "given below.\n\n"
+            f"Project: {project_name}\n"
+            f"Status: {project_status}\n"
+            f"Budget: ${budget:,.2f}\n"
+            f"Total spent so far: ${total_spent:,.2f} ({percent_spent:.1f}% of budget)\n"
+            f"Remaining: ${remaining:,.2f}\n"
+            f"Spend by category:\n{_category_text}\n"
+        )
+
+        # Same OpenRouter call as the section 5 AI summary, just with a different prompt asking
+        # for a recommendation instead of an on-track/off-track read.
+        _response = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {_api_key}",
+                "content-type": "application/json",
+            },
+            json={
+                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "max_tokens": 900,
+                "reasoning": {"effort": "low"},
+                "messages": [{"role": "user", "content": _prompt}],
+            },
+            timeout=30,
+        )
+
+        if _response.status_code == 200:
+            recommendation_summary = _response.json()["choices"][0]["message"]["content"]
+            if not recommendation_summary:
+                recommendation_summary = (
+                    "The AI ran out of its token budget before writing an answer. Try clicking "
+                    "the button again."
+                )
+        else:
+            recommendation_summary = (
+                f"The AI request failed (status {_response.status_code}). Check the API key and "
+                "try again."
+            )
+
+    mo.md(recommendation_summary)
     return
 
 
