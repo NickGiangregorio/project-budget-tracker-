@@ -11,7 +11,7 @@ has opened it in a while the first visit takes a few seconds to wake up).
 
 **Repository:** https://github.com/NickGiangregorio/project-budget-tracker-
 
-Walkthrough video: _link added when I submit._
+Walkthrough video: https://babson.webex.com/recordingservice/sites/babson/recording/529ac134d4fb40f0a8f6a8a3d3633681/playback
 
 This is for a project manager who needs a quick, plain-English read on whether a project is on
 budget: pick a project from the dropdown and see its budget, what's been spent by category, how
@@ -37,16 +37,16 @@ reading the numbers it was handed correctly.
 ## How I know these numbers are right
 
 The "Spent so far" number for a project comes from a SQL `sum()` inside the join (see the next
-section). To check that `sum()` isn't quietly wrong, [a separate cell in `app.py`](app.py#L238)
+section). To check that `sum()` isn't quietly wrong, [a separate cell in `app.py`](app.py#L224)
 pulls back every raw `expense.amount` row for that same project and adds them up itself with a
-plain Python `for` loop. [The cell right after it](app.py#L251)
+plain Python `for` loop. [The cell right after it](app.py#L236)
 compares the loop's total to the SQL total and shows a ✅ if they match or a ❌ if they don't. This
 check runs automatically every time you pick a project — it isn't something you have to run
 separately.
 
 ## Your SQL join and your AI step
 
-**The SQL join** — [`app.py`, lines 163–182](app.py#L163):
+**The SQL join** — [`app.py`, lines 138–158](app.py#L138):
 
 ```sql
 SELECT
@@ -70,7 +70,7 @@ one summary row, and `sum(e.amount)` is what actually adds up all the dollars. T
 project the person picked in the dropdown — it's passed in as a parameter, never pasted into the
 SQL text.
 
-**The AI step** — [`app.py`, starting at line 369](app.py#L369):
+**The AI step** — [`app.py`, starting at line 335](app.py#L335):
 
 Once the budget, spend, remaining, category totals and GPU-hours are already computed from the SQL
 above, this step builds a plain-text prompt containing only those numbers (never the raw database
@@ -98,12 +98,12 @@ response showed `"content": null` and `"finish_reason": "length"` — not a real
 off. I changed the request to ask for less internal "thinking" (`"reasoning": {"effort": "low"}`)
 and raised `max_tokens` to 900, after which the response consistently had a real paragraph in
 `content` with `"finish_reason": "stop"`. That fix is in the commit that added `app.py` (see the
-`requests.post(...)` call [around line 419](app.py#L419)), and I also left a plain-English
+`requests.post(...)` call [around line 386](app.py#L386)), and I also left a plain-English
 fallback message in the code in case it ever comes back empty again.
 
 ## Going further
 
-I added a sixth section to the notebook — ["6. Going further: comparing every project at once"](app.py#L447)
+I added a sixth section to the notebook — ["Compare All Projects"](app.py#L531)
 — that runs the same `project`/`expense` join as above, but grouped by every project instead of
 filtered down to the one picked in the dropdown. It shows a sortable table and a bar chart of every
 project's percent of budget spent, so instead of clicking through projects one at a time to find
